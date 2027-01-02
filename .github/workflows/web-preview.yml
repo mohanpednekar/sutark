@@ -93,6 +93,7 @@ jobs:
       - name: Build bounded isolated BridgeJS proofs for PR 387 only
         if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 387 }}
         working-directory: web
+        shell: bash
         run: |
           set -euo pipefail
           test ! -e dist/_headers
