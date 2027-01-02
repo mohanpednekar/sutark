@@ -17,7 +17,15 @@ test('game header preserves full-sized visible rules and restart controls with a
 test('Explore site row uses full-size ordinary controls and horizontal fallback',()=>{
   const src=read('ios/Puzzall/Views/Expedition/ExpeditionView.swift').split('private struct PlanetPanel: View')[1];
   assert.match(src,/if sites\.count <= 5 && !typeSize\.isAccessibilitySize \{\s*ViewThatFits\(in: \.horizontal\)/);
-  assert.match(src,/private var scrollingSites: some View \{\s*ScrollViewReader[\s\S]*?ScrollView\(\.horizontal\)/);
+  const scrolling=src.split('private var scrollingSites: some View')[1].split('private func site(')[0];
+  assert.match(scrolling,/ScrollViewReader[\s\S]*?ScrollView\(\.horizontal\)/);
+  assert.match(scrolling,/\}\s*\.fixedSize\(horizontal: false, vertical: true\)\s*\}\s*\/\/[\s\S]*?\.fixedSize\(horizontal: false, vertical: true\)\s*\.accessibilityIdentifier\("expedition-sites-scroll"\)/);
+  assert.doesNotMatch(scrolling,/\.frame\(height:/);
+  const native=read('ios/PuzzallUITests/ExpeditionUITests.swift');
+  assert.match(native,/func testAccessibilitySiteStripKeepsTheExploreMapUsable\(\)/);
+  assert.match(native,/XCTAssertLessThanOrEqual\(strip\.frame\.height, first\.frame\.height \+ 16/);
+  assert.match(native,/XCTAssertGreaterThanOrEqual\(map\.frame\.height, 44/);
+  assert.match(native,/XCTAssertTrue\(map\.isHittable\)/);
   assert.match(src,/\.frame\(minWidth: 44, maxWidth: \.infinity, minHeight: 44\)\s*\.contentShape\(Rectangle\(\)\)/);
   assert.match(src,/\.disabled\(!open\)/);
   assert.match(src,/\.accessibilityIdentifier\("expedition-site-/);

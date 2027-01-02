@@ -92,6 +92,7 @@ struct ExpeditionView: View {
                     .padding(24)
                 }
                 .scrollIndicators(.hidden)
+                .accessibilityIdentifier("expedition-map-scroll")
                 .mapInitialAnchor(anchor)
                 .id(focusRequest)
                 .simultaneousGesture(
@@ -927,7 +928,13 @@ private struct PlanetPanel: View {
                             .id(index)
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
+            // Keep the non-scrolling axis at its content's ideal height, even
+            // when a bottom safe-area inset offers the entire remaining map.
+            // The visible labels determine the height at each Dynamic Type size.
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("expedition-sites-scroll")
             .scrollIndicators(.visible)
             .onAppear {
                 if let nextSite { proxy.scrollTo(nextSite, anchor: .center) }

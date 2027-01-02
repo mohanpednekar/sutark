@@ -81,6 +81,41 @@ final class ExpeditionUITests: XCTestCase {
     }
 
     @MainActor
+    func testAccessibilitySiteStripKeepsTheExploreMapUsable() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-sample-expedition-mastery", "-test-store", "-reset-test-store",
+                                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"]
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        app.launch()
+        app.openTab("Expedition")
+
+        let map = app.scrollViews["expedition-map-scroll"]
+        XCTAssertTrue(map.waitForExistence(timeout: 10))
+        let sudoku = app.buttons["expedition-planet-sudoku"]
+        XCTAssertTrue(sudoku.waitForExistence(timeout: 10))
+        app.assertReachable(sudoku, "Sudoku planet")
+        sudoku.tap()
+        let strip = app.scrollViews["expedition-sites-scroll"]
+        XCTAssertTrue(strip.waitForExistence(timeout: 5), "Accessibility sizes use the horizontal site strip")
+        let first = app.buttons["expedition-site-1"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        XCTAssertTrue(first.isHittable)
+        XCTAssertGreaterThanOrEqual(first.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(first.frame.height, 44)
+        XCTAssertLessThanOrEqual(strip.frame.height, first.frame.height + 16,
+                                 "The strip must wrap its labels, not fill the map's height")
+        XCTAssertGreaterThanOrEqual(map.frame.height, 44, "The map retains a usable viewport")
+        XCTAssertTrue(map.isHittable)
+        XCTAssertLessThanOrEqual(map.frame.maxY, strip.frame.minY, "The strip stays outside the map")
+        XCTAssertFalse(app.buttons["expedition-site-2"].isEnabled, "Sites still open in order")
+        first.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["number-grid-cell-0"].waitForExistence(timeout: 30),
+                      "The real site still opens its puzzle")
+    }
+
+    @MainActor
     func testUnmasteredExpeditionSiteExplainsPriorDifficulty() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
