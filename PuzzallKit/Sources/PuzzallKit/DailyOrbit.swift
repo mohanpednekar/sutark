@@ -41,7 +41,16 @@ public struct DailyOrbit: Hashable, Sendable {
         ///   - width: the orbit's width.
         ///   - room: the height of the page it's on, down to the tab bar.
         ///   - sharing: whether a cleared level's extras need part of that height too.
-        public init(width: Double, room: Double, sharing: Bool = false) {
+        public init(width: Double, room: Double, sharing: Bool = false, featured: Bool = false) {
+            // Today owns the measured space between its date and native
+            // controls. Give moderately tall phones a fuller ring without
+            // changing archive/share layouts or the 320-point fallback.
+            if featured, !sharing, width >= 300, width < 500, room >= 560, room < 670 {
+                planet = width >= 340 ? 70 : 66
+                body = min(max(width * 0.28, 84), 104)
+                height = room * 0.55
+                return
+            }
             guard room >= 670, width > 0 else {
                 planet = 60
                 body = nil

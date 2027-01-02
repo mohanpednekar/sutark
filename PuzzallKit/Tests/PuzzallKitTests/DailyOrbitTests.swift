@@ -61,6 +61,47 @@ final class DailyOrbitTests: XCTestCase {
         }
     }
 
+    func testFeaturedTodayUsesMeasuredRoomWithoutChangingCompactOrSharedOrbits() throws {
+        for (width, room) in [(280.0, 600.0), (335, 540), (500, 620), (350, 710)] {
+            XCTAssertEqual(DailyOrbit.Fit(width: width, room: room, featured: true),
+                           DailyOrbit.Fit(width: width, room: room))
+        }
+        for (width, room) in [(300.0, 560.0), (335, 597), (350, 620), (390, 669)] {
+            let baseline = DailyOrbit.Fit(width: width, room: room)
+            let featured = DailyOrbit.Fit(width: width, room: room, featured: true)
+            XCTAssertGreaterThan(featured.planet, baseline.planet)
+            XCTAssertEqual(DailyOrbit.Fit(width: width, room: room, sharing: true, featured: true),
+                           DailyOrbit.Fit(width: width, room: room, sharing: true))
+            let body = try XCTUnwrap(featured.body)
+            let height = try XCTUnwrap(featured.height)
+            for names in [[16.0, 16, 16, 16, 16], [16, 34, 34, 16, 34], [50, 50, 50, 50, 50]] {
+                let orbit = DailyOrbit(width: width, planet: featured.planet, sun: body,
+                                       cells: names.map { featured.planet + 4 + $0 }, height: height)
+                let half = DailyOrbit.nameWidth(in: width) / 2
+                let discs = [(at: orbit.sun, radius: body / 2)] +
+                    orbit.planets.map { (at: $0, radius: featured.planet / 2) }
+                let labels = orbit.planets.enumerated().map { index, point in
+                    Box(minX: point.x - half, maxX: point.x + half,
+                        minY: point.y + featured.planet / 2 + 4,
+                        maxY: point.y + featured.planet / 2 + 4 + names[index])
+                }
+                for (i, disc) in discs.enumerated() {
+                    let box = Box(minX: disc.at.x - disc.radius, maxX: disc.at.x + disc.radius,
+                                  minY: disc.at.y - disc.radius, maxY: disc.at.y + disc.radius)
+                    XCTAssertTrue(orbit.contains(box))
+                    for (j, other) in discs.enumerated() where j > i {
+                        XCTAssertGreaterThan(hypot(disc.at.x - other.at.x, disc.at.y - other.at.y), disc.radius + other.radius)
+                    }
+                    for (j, label) in labels.enumerated() where j != i - 1 { XCTAssertFalse(box.overlaps(label)) }
+                }
+                for (i, label) in labels.enumerated() {
+                    XCTAssertTrue(orbit.contains(label))
+                    for (j, other) in labels.enumerated() where j > i { XCTAssertFalse(label.overlaps(other)) }
+                }
+            }
+        }
+    }
+
     func testATabletRingHasBiggerBodiesThatStillClear() throws {
         for width in [500.0, 560] {
             for sharing in [false, true] {
