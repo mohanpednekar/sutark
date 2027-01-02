@@ -245,15 +245,9 @@ struct GameView: View {
 
     @ViewBuilder
     private func content(_ session: GameSession) -> some View {
-        let puzzle = session.puzzle
         VStack(spacing: 16) {
-            header(session)
-            if let total = puzzle.magicConstant {
-                Text("Sum = \(total)")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(puzzle.kind.color)
-                    .multilineTextAlignment(.center)
-                    .accessibilityIdentifier("magic-total")
+            if !typeSize.isAccessibilitySize {
+                headerAndSum(session)
             }
             GeometryReader { geometry in
                 let width = geometry.size.width
@@ -267,6 +261,9 @@ struct GameView: View {
                     // board or a tool inaccessible. Ordinary play needs no scroll.
                     ScrollView {
                         VStack(spacing: 16) {
+                            if typeSize.isAccessibilitySize {
+                                headerAndSum(session)
+                            }
                             playableBoard(session)
                                 .frame(maxWidth: 640)
                                 .frame(height: min(width, 640))
@@ -298,6 +295,18 @@ struct GameView: View {
         .animation(.easeInOut(duration: 0.25), value: model.hintText)
         .onChange(of: model.hintText) { _, text in
             if let text { AccessibilityNotification.Announcement(text).post() }
+        }
+    }
+
+    @ViewBuilder
+    private func headerAndSum(_ session: GameSession) -> some View {
+        header(session)
+        if let total = session.puzzle.magicConstant {
+            Text("Sum = \(total)")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(session.puzzle.kind.color)
+                .multilineTextAlignment(.center)
+                .accessibilityIdentifier("magic-total")
         }
     }
 
@@ -620,12 +629,15 @@ struct GameView: View {
     }
 
     private func header(_ session: GameSession) -> some View {
-        HStack {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 4))
+        return layout {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title(session))
                     .font(.headline)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.7)
                 if model.league?.isSingular == true {
                     Text("Singular").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 } else { DifficultyBadge(difficulty: session.puzzle.difficulty, color: session.puzzle.kind.color) }
@@ -646,33 +658,38 @@ struct GameView: View {
                         .accessibilityIdentifier("game-reference-time")
                 }
             }
-            Spacer(minLength: 8)
-            if session.hintsUsed > 0 {
-                Label("\(session.hintsUsed)", systemImage: "lightbulb.fill")
-                    .font(.subheadline)
-                    .foregroundStyle(.yellow.opacity(0.8))
-                    .accessibilityLabel("\(session.hintsUsed) hints used")
-            }
-            if !shoulderHUD && model.league == nil && !model.clockStart.isCompetitive {
-                Button {
-                    model.holdClock()
-                    showPhotonShop = true
-                } label: {
-                    TokenStatus(compact: true, showsRefill: true)
-                        .hudCapsule()
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+            let actions = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 4))
+            actions {
+                if session.hintsUsed > 0 {
+                    Label("\(session.hintsUsed)", systemImage: "lightbulb.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(.yellow.opacity(0.8))
+                        .accessibilityLabel("\(session.hintsUsed) hints used")
                 }
-                .buttonStyle(PressableStyle())
-            }
-            HeaderTool(symbol: "questionmark") { openRules() }
-                .accessibilityLabel("How to play")
-                .accessibilityIdentifier("game-rules")
-            if model.canRestart {
-                HeaderTool(symbol: "arrow.counterclockwise") { guard !photonBusy else { return }; restartApproval = scope(cost: restartCost); restartConfirmed = false; confirmRestart = restartApproval != nil }
-                    .accessibilityLabel("Restart puzzle")
-                    .accessibilityIdentifier("game-tool-restart")
-                    .disabled(photonBusy || session.completed || (!model.isCanonical && !purchases.hasLoaded) || !store.walletReady || model.onlinePending || model.onlineLocked || model.onlineFailure)
+                if !shoulderHUD && model.league == nil && !model.clockStart.isCompetitive {
+                    Button {
+                        model.holdClock()
+                        showPhotonShop = true
+                    } label: {
+                        TokenStatus(compact: true, showsRefill: true)
+                            .hudCapsule()
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableStyle())
+                }
+                HeaderTool(symbol: "questionmark") { openRules() }
+                    .accessibilityLabel("How to play")
+                    .accessibilityIdentifier("game-rules")
+                if model.canRestart {
+                    HeaderTool(symbol: "arrow.counterclockwise") { guard !photonBusy else { return }; restartApproval = scope(cost: restartCost); restartConfirmed = false; confirmRestart = restartApproval != nil }
+                        .accessibilityLabel("Restart puzzle")
+                        .accessibilityIdentifier("game-tool-restart")
+                        .disabled(photonBusy || session.completed || (!model.isCanonical && !purchases.hasLoaded) || !store.walletReady || model.onlinePending || model.onlineLocked || model.onlineFailure)
+                }
             }
         }
         .padding(.horizontal, 8)
@@ -1045,7 +1062,7 @@ struct HeaderTool: View {
                 .frame(width: 34, height: 34)
                 .background(Theme.panel, in: Circle())
                 .overlay(Circle().strokeBorder(Theme.panelStroke))
-                .frame(width: 40, height: 44)
+                .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())

@@ -763,6 +763,7 @@ private struct ShipMarker: View {
 // MARK: - A planet's sites
 
 private struct PlanetPanel: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let kind: PuzzleKind
     let cosmos: ExpeditionCosmos
     let gate: SystemGate
@@ -902,27 +903,37 @@ private struct PlanetPanel: View {
 
     private var siteRow: some View {
         Group {
-            if sites.count <= 5 {
-                HStack(spacing: 8) {
-                    ForEach(sites, id: \.self) { index in site(index) }
+            if sites.count <= 5 && !typeSize.isAccessibilitySize {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(sites, id: \.self) { index in site(index) }
+                    }
+                    scrollingSites
                 }
             } else {
-                ScrollViewReader { proxy in
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 8) {
-                            ForEach(sites, id: \.self) { index in
-                                site(index).frame(width: 48).id(index)
-                            }
-                        }
-                    }
-                    .scrollIndicators(.visible)
-                    .onAppear {
-                        if let nextSite { proxy.scrollTo(nextSite, anchor: .center) }
-                    }
-                    .onChange(of: nextSite) { _, next in
-                        if let next { proxy.scrollTo(next, anchor: .center) }
+                scrollingSites
+            }
+        }
+    }
+
+    private var scrollingSites: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(sites, id: \.self) { index in
+                        site(index)
+                            .frame(minWidth: 48)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .id(index)
                     }
                 }
+            }
+            .scrollIndicators(.visible)
+            .onAppear {
+                if let nextSite { proxy.scrollTo(nextSite, anchor: .center) }
+            }
+            .onChange(of: nextSite) { _, next in
+                if let next { proxy.scrollTo(next, anchor: .center) }
             }
         }
     }
@@ -952,10 +963,11 @@ private struct PlanetPanel: View {
                 Text(difficulty.displayName)
                     .font(.caption2)
                     .foregroundStyle(.white.opacity(open ? 0.8 : 0.45))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.7)
             }
-            .frame(maxWidth: .infinity)
+            .frame(minWidth: 44, maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
         // A site later on the route can't be pressed yet; a prerequisite opens its explanation.
