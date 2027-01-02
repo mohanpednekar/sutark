@@ -556,7 +556,7 @@ private struct LevelOrbit: View {
     private var bodySize: CGFloat { fit.body.map { CGFloat($0) } ?? min(scaledBody, 100) }
     /// Bigger on tall screens, which have the room.
     private var fit: DailyOrbit.Fit {
-        DailyOrbit.Fit(width: width, room: room, sharing: state.isOpen && state.isCleared && state.hasExtras)
+        DailyOrbit.Fit(width: width, room: room, sharing: state.isOpen && state.isCleared && state.hasExtras, featured: reportsLaunchOrbit)
     }
     /// The height of the page around the orbit.
     @Environment(\.pageRoom) private var room
@@ -1011,26 +1011,13 @@ private struct LevelFooter: View {
                 DailyExtras(day: day, level: level, showPlus: $showPlus, quiet: todayHome)
             } else if todayHome {
                 if let mission = nextMission {
-                    if showsStar {
-                        if typeSize.isAccessibilitySize {
-                            VStack(spacing: 0) {
-                                missionLink(mission, level: level)
-                                streakReward()
-                            }
-                        } else {
-                            ViewThatFits(in: .horizontal) {
-                                HStack(spacing: 12) {
-                                    missionLink(mission, level: level).fixedSize(horizontal: true, vertical: false)
-                                    streakReward().fixedSize(horizontal: true, vertical: false)
-                                }
-                                VStack(spacing: 0) {
-                                    missionLink(mission, level: level)
-                                    streakReward()
-                                }
-                            }
-                        }
-                    } else { missionLink(mission, level: level) }
-                } else if showsStar { streakReward() }
+                    missionCard(mission, level: level)
+                } else if showsStar {
+                    streakReward()
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 12)
+                        .cosmicCard(Theme.difficultyTint, radius: 18)
+                }
                 if store.hasDailyStar(day), let reward = goal(next: next) { Text(reward).note() }
             } else {
                 if day == DayKey(date: store.now()), !store.hasDailyStar(day) {
@@ -1084,6 +1071,44 @@ private struct LevelFooter: View {
                                       available: available, inContinueBar: visibleResume)
     }
 
+    // The puzzle action and real streak goal share a single quiet surface.
+    // Keep two separate, ordinary controls (no nested buttons or fake progress).
+    private func missionCard(_ mission: DailyOrbitMission, level: Difficulty) -> some View {
+        Group {
+            if showsStar {
+                if typeSize.isAccessibilitySize {
+                    stackedMission(mission, level: level)
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) {
+                            missionLink(mission, level: level).fixedSize(horizontal: true, vertical: false)
+                            Spacer(minLength: 0)
+                            streakReward().fixedSize(horizontal: true, vertical: false)
+                        }
+                        stackedMission(mission, level: level)
+                    }
+                }
+            } else {
+                missionLink(mission, level: level)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity)
+        .cosmicCard(mission.kind.color, radius: 18)
+    }
+
+    private func stackedMission(_ mission: DailyOrbitMission, level: Difficulty) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            missionLink(mission, level: level)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Divider().overlay(.white.opacity(0.12)).accessibilityHidden(true)
+            streakReward()
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
     private func missionLink(_ mission: DailyOrbitMission, level: Difficulty) -> some View {
         let generation = store.saveGeneration
         return TodayNextMissionLink(mission: mission, level: level) {
@@ -1131,7 +1156,7 @@ private struct LevelFooter: View {
     }
 }
 
-/// A secondary text link, not another planet or a competing card.
+/// The primary game action within the compact Today mission surface.
 private struct TodayNextMissionLink: View {
     let mission: DailyOrbitMission
     let level: Difficulty
@@ -1140,14 +1165,15 @@ private struct TodayNextMissionLink: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Image(systemName: "play.circle")
-                    .font(.subheadline)
+                Image(systemName: "play.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(mission.kind.color)
                     .accessibilityHidden(true)
                 Text("\(mission.resumes ? "Continue" : "Next") · \(mission.kind.displayName)")
-                    .font(.footnote.weight(.medium))
+                    .font(.footnote.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .foregroundStyle(.white.opacity(0.78))
+            .foregroundStyle(.white)
             .padding(.horizontal, 4)
             .frame(minHeight: 44)
             .contentShape(Rectangle())

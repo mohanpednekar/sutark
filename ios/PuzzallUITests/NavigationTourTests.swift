@@ -1683,6 +1683,7 @@ final class NavigationTourTests: XCTestCase {
         fresh.assertReachable(mission, "next issued daily")
         XCTAssertEqual(mission.label, "Play Sudoku, Lunar")
         fresh.assertReachable(waiting, "streak-star goal")
+        XCTAssertFalse(mission.frame.intersects(waiting.frame), "The two visible actions in the shared card never overlap")
         XCTAssertFalse(fresh.buttons["daily-star-earned"].exists)
         attachScreenshot(fresh, "20-today-orbit-mission")
         fresh.scrollToTop()
