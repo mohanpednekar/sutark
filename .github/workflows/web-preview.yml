@@ -62,6 +62,16 @@ jobs:
           test -s dist/service-worker.js
           # An internal preview cannot pass the existing public site assembly gate.
           if [ "${{ inputs.internal_puzzles }}" = true ]; then rm -f dist/_headers; fi
+      - name: Verify PR 387 ordinary artifact excludes proof fixtures
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 387 }}
+        working-directory: web
+        run: |
+          test ! -e dist/picture-jigsaw-proof
+          test ! -e dist/clue-loop-proof
+          test -s dist/service-worker.js
+          test -s dist/manifest.webmanifest
+          test -s dist/engine/wasm-payload.json
+          if grep -E 'picture-jigsaw-proof|clue-loop-proof' dist/service-worker.js dist/manifest.webmanifest dist/engine/wasm-payload.json; then exit 1; else test "$?" -eq 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.internal_puzzles && 'puzzall-web-internal-puzzles' || 'puzzall-web-preview' }}
@@ -80,12 +90,38 @@ jobs:
           node pack-wasm.mjs
           node build-offline-shell.mjs
           rm -f dist/_headers
+      - name: Build bounded isolated BridgeJS proofs for PR 387 only
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 387 }}
+        working-directory: web
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e dist/_headers
+          proof_manifest_checks="$(mktemp)"
+          trap 'rm -f "$proof_manifest_checks"' EXIT
+          sha256sum dist/service-worker.js dist/manifest.webmanifest dist/engine/wasm-payload.json > "$proof_manifest_checks"
+          PUZZALL_INTERNAL_PUZZLES=true bash picture-jigsaw-proof/build.sh
+          PUZZALL_INTERNAL_PUZZLES=true bash clue-loop-proof/build.sh
+          sha256sum -c "$proof_manifest_checks"
+          test ! -e dist/_headers
+          if grep -E 'picture-jigsaw-proof|clue-loop-proof' dist/service-worker.js dist/manifest.webmanifest dist/engine/wasm-payload.json; then exit 1; else test "$?" -eq 1; fi
+          # Bound fixture bytes before the existing upload, not the ordinary artifact.
+          raw="$(find dist/picture-jigsaw-proof dist/clue-loop-proof -type f -printf '%s\n' | awk '{sum += $1} END {printf "%.0f\n", sum}')"
+          test "$raw" -gt 0
+          test "$raw" -le 201326592
+          # Deterministic tar+gzip level 6 (same level as existing upload action).
+          # This is a payload proxy, not a promise about GitHub ZIP billing bytes.
+          compressed="$(tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --format=gnu -cf - dist/picture-jigsaw-proof dist/clue-loop-proof | gzip -n -6 | wc -c)"
+          test "$compressed" -gt 0
+          test "$compressed" -le 67108864
+          echo "Combined proof fixture raw=$raw compressed_proxy=$compressed bytes"
       - uses: actions/upload-artifact@v4
         if: ${{ github.event_name == 'pull_request' }}
         with:
           name: puzzall-web-internal-puzzles
           path: web/dist
           if-no-files-found: error
+          retention-days: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 387 && 1 || 0 }}
   browser:
     name: Visible browser preview tests
     needs: wasm
@@ -102,6 +138,15 @@ jobs:
         with:
           name: ${{ inputs.internal_puzzles && 'puzzall-web-internal-puzzles' || 'puzzall-web-preview' }}
           path: web/dist
+      - name: Verify PR 387 ordinary preview excludes proof fixtures
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 387 }}
+        run: |
+          test ! -e dist/picture-jigsaw-proof
+          test ! -e dist/clue-loop-proof
+          test -s dist/service-worker.js
+          test -s dist/manifest.webmanifest
+          test -s dist/engine/wasm-payload.json
+          if grep -E 'picture-jigsaw-proof|clue-loop-proof' dist/service-worker.js dist/manifest.webmanifest dist/engine/wasm-payload.json; then exit 1; else test "$?" -eq 1; fi
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
       - run: npx playwright install --with-deps chromium
@@ -127,6 +172,19 @@ jobs:
           rm -rf dist
           mv dist-internal dist
           npx playwright test --grep 'internal Sliding Tiles|guided First steps'
+      - name: Shared picture-jigsaw BridgeJS visible controls and isolated save proof
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 387 }}
+        run: |
+          test ! -e dist/_headers
+          (cd dist/picture-jigsaw-proof && sha256sum -c proof-sha256.txt)
+          node --test picture-jigsaw-proof/store.test.mjs
+          npx playwright test --config picture-jigsaw-proof/playwright.config.mjs
+      - name: Shared Clue Loop dedicated WASM worker and durable IndexedDB proof
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 387 }}
+        run: |
+          test ! -e dist/_headers
+          (cd dist/clue-loop-proof && sha256sum -c proof-sha256.txt)
+          npx playwright test --config clue-loop-proof/playwright.config.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
