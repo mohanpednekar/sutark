@@ -7,8 +7,8 @@
     "identity": {
       "repository": "Mohan-Pednekar-Studio/puzzall",
       "repositoryId": 1504612837,
-      "sourceSha": "7d930cda42ea11153dad65594ea7d3974c9c33d8",
-      "runId": 53300274966,
+      "sourceSha": "fddb5f30fdc85f9f6f6b1d5636523c146fa9e60c",
+      "runId": 53340036018,
       "attempt": 1
     },
     "files": [
@@ -85,22 +85,22 @@
       {
         "path": "play/engine/payload-000.bin",
         "bytes": 8388608,
-        "sha256": "123b4ff44f12e75779b27878392aa4561b51ba94da3ce75d098038e2f68a0d0f"
+        "sha256": "99c56d64bb52fd482e727a6542c7be9c7dca68cf05fdde99fd64f01366a955c4"
       },
       {
         "path": "play/engine/payload-001.bin",
         "bytes": 8388608,
-        "sha256": "a0e3604706653d9754bbf881bc7bb7c95f3a2185565c477f9f08455b5fde7327"
+        "sha256": "29d3e0a28ca571babaacc41869059139b8be12f98468c06c3f1b0c13573fa9c5"
       },
       {
         "path": "play/engine/payload-002.bin",
         "bytes": 8388608,
-        "sha256": "d19b1332e385fce683ed78276edef4742db4a418d9b641d544d07ee8a094a910"
+        "sha256": "2b1d4b66dca6ea687e26e66f99f799be8396a2d59cd29da987dbcb2be500ab0f"
       },
       {
         "path": "play/engine/payload-003.bin",
-        "bytes": 464746,
-        "sha256": "9114ce0ea4b7d292b24e96ee4453e05a94d5f15a82deef86201af18bb9668f42"
+        "bytes": 466170,
+        "sha256": "e054e39788f70b849562ba50d9ee90ec8cbed92e0d5955658e99eb5d731a2b37"
       },
       {
         "path": "play/engine/platforms/browser.js",
@@ -165,7 +165,7 @@
       {
         "path": "play/engine/wasm-payload.json",
         "bytes": 797,
-        "sha256": "0933c6876eb9c2eacc96f2457806dca2a9f1055fd41dfb09ec8b7a0a3dc40b04"
+        "sha256": "f4c089197352158216d3e6ecb4c26a0f68688eb9c236561e3ee84f33419b437e"
       },
       {
         "path": "play/icon-32.png",
@@ -219,11 +219,11 @@
     "identity": {
       "repository": "Mohan-Pednekar-Studio/puzzall",
       "repositoryId": 1504612837,
-      "sourceSha": "7d930cda42ea11153dad65594ea7d3974c9c33d8",
-      "runId": 53300274966,
+      "sourceSha": "fddb5f30fdc85f9f6f6b1d5636523c146fa9e60c",
+      "runId": 53340036018,
       "attempt": 1
     },
-    "candidateSha256": "d35216636abcec9c8a1d3fa79e4666fe2b76937b444a631ebfd59f583642a6be",
+    "candidateSha256": "e7110ca155814d8acd711986c0b0cc2991d8e2845533b14383ede9327b5ffef0",
     "projects": [
       "chromium",
       "webkit"
