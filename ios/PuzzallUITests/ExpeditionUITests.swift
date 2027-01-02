@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 /// Expedition: the map has its own tab, the ship's planet shows its sites, landing starts a
 /// game, and coming back returns to the map.
@@ -21,7 +22,11 @@ final class ExpeditionUITests: XCTestCase {
         wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: sudoku)], timeout: 5)
         XCTAssertTrue(sudoku.isHittable)
         sudoku.tap()
-        XCTAssertTrue(app.buttons["expedition-site-1"].waitForExistence(timeout: 5), "the planet's sites show")
+        let firstSite = app.buttons["expedition-site-1"]
+        XCTAssertTrue(firstSite.waitForExistence(timeout: 5), "the planet's sites show")
+        XCTAssertTrue(firstSite.isHittable)
+        XCTAssertGreaterThanOrEqual(firstSite.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(firstSite.frame.height, 44)
         XCTAssertFalse(app.buttons["expedition-site-2"].isEnabled, "sites open in order")
         attachScreenshot(app, "10-expedition")
 
@@ -33,11 +38,81 @@ final class ExpeditionUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["number-grid-cell-0"].waitForExistence(timeout: 30),
                       "landing opens the site's puzzle")
         app.dismissFirstRules()
+        let rules = app.buttons["game-rules"]
+        app.assertReachable(rules, "game rules")
+        XCTAssertGreaterThanOrEqual(rules.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(rules.frame.height, 44)
         app.goBack()
 
         // Back from the game, the map and the tab bar are still there.
         XCTAssertTrue(sudoku.waitForExistence(timeout: 10))
         XCTAssertTrue(app.tabButton("Explore").waitForExistence(timeout: 5), "the tab bar comes back")
+    }
+
+    @MainActor
+    func testAccessibilityTextCanScrollFromGameHeaderToPlayTools() {
+        continueAfterFailure = false
+        let app = XCUIApplication.onTestDay()
+        app.launchArguments += ["-sample-dailies", "0", "-test-store", "-reset-test-store",
+                                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        app.launch()
+        app.waitForGameLanding()
+        let sudoku = app.buttons["daily-sudoku"]
+        app.assertReachable(sudoku, "Daily Sudoku")
+        sudoku.tap()
+        app.dismissFirstRules()
+        // iPhone supports portrait only; iPad also exercises a short landscape viewport.
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                let frame = app.windows.firstMatch.frame
+                return frame.width > frame.height
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 10), .completed)
+        }
+        let rules = app.buttons["game-rules"]
+        app.scrollToTop()
+        app.assertReachable(rules, "Game rules at accessibility text size")
+        XCTAssertEqual(app.buttons.matching(identifier: "game-rules").count, 1)
+        app.assertReachable(app.descendants(matching: .any)["number-grid-cell-0"], "Sudoku board")
+        app.assertReachable(app.buttons["number-pad-9"], "Number pad")
+    }
+
+    @MainActor
+    func testAccessibilitySiteStripKeepsTheExploreMapUsable() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-sample-expedition-mastery", "-test-store", "-reset-test-store",
+                                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"]
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        app.launch()
+        app.openTab("Expedition")
+
+        let map = app.scrollViews["expedition-map-scroll"]
+        XCTAssertTrue(map.waitForExistence(timeout: 10))
+        let sudoku = app.buttons["expedition-planet-sudoku"]
+        XCTAssertTrue(sudoku.waitForExistence(timeout: 10))
+        app.assertReachable(sudoku, "Sudoku planet")
+        sudoku.tap()
+        let strip = app.scrollViews["expedition-sites-scroll"]
+        XCTAssertTrue(strip.waitForExistence(timeout: 5), "Accessibility sizes use the horizontal site strip")
+        let first = app.buttons["expedition-site-1"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        XCTAssertTrue(first.isHittable)
+        XCTAssertGreaterThanOrEqual(first.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(first.frame.height, 44)
+        XCTAssertLessThanOrEqual(strip.frame.height, first.frame.height + 16,
+                                 "The strip must wrap its labels, not fill the map's height")
+        XCTAssertGreaterThanOrEqual(map.frame.height, 44, "The map retains a usable viewport")
+        XCTAssertTrue(map.isHittable)
+        XCTAssertLessThanOrEqual(map.frame.maxY, strip.frame.minY, "The strip stays outside the map")
+        XCTAssertFalse(app.buttons["expedition-site-2"].isEnabled, "Sites still open in order")
+        first.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["number-grid-cell-0"].waitForExistence(timeout: 30),
+                      "The real site still opens its puzzle")
     }
 
     @MainActor
